@@ -15,6 +15,14 @@ audiorate="${AR:-12000}"
 width="${WIDTH:-320}"
 height="${HEIGHT:-$(( width * 3 / 4 ))}"
 fps="${FPS:-15}"
+crop_ratio="${CROP_RATIO:-4:3}"
+
+ratio_part_re='([1-9][0-9]*([.][0-9]+)?|0*[.][0-9]*[1-9][0-9]*)'
+if [[ ! "$crop_ratio" =~ ^$ratio_part_re:$ratio_part_re$ ]]; then
+  echo "invalid CROP_RATIO: $crop_ratio (expected x:y, e.g. 4:3 or 16:9)" >&2
+  exit 1
+fi
+IFS=: read -r crop_ratio_w crop_ratio_h <<< "$crop_ratio"
 
 lens_k1="${LENS_K1:--0.045}"
 lens_k2="${LENS_K2:-0.015}"
@@ -42,7 +50,7 @@ trap 'rm -f "$fg"' EXIT
 
 cat > "$fg" <<EOF
 [0:v]
-crop=w='if(gte(iw*sar/ih,4/3),floor(ih*4/(3*sar)),iw)':h='if(gte(iw*sar/ih,4/3),ih,floor(iw*3*sar/4))':x='(iw-ow)/2':y='(ih-oh)/2',
+crop=w='if(gte(iw*sar/ih,${crop_ratio_w}/${crop_ratio_h}),floor(ih*${crop_ratio_w}/(${crop_ratio_h}*sar)),iw)':h='if(gte(iw*sar/ih,${crop_ratio_w}/${crop_ratio_h}),ih,floor(iw*${crop_ratio_h}*sar/${crop_ratio_w}))':x='(iw-ow)/2':y='(ih-oh)/2',
 setsar=1,
 scale=${width}:${height}:flags=neighbor,
 format=rgba,
