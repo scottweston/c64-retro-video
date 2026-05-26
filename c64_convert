@@ -68,11 +68,12 @@ EOF
 ffmpeg \
   -i "$in" \
   -i "$palette" \
-  -filter_complex_script "$fg" \
+  -/filter_complex "$fg" \
   -map "[outv]" \
   -map 0:a? \
   -c:v "$video_codec" \
   -preset "$preset" \
   -crf "$crf" \
   -ar $audiorate \
+  -movflags +faststart \
   "$out"
