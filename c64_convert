@@ -1,35 +1,70 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-in="${1:-input.mp4}"
-out="${2:-output_c64_aberrated.mp4}"
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+  echo "usage: $0 input.mp4 [output.mp4]" >&2
+  exit 1
+fi
 
-palette="${PALETTE:-c64-vice.png}"
+in="$1"
+out="${2:-output_c64.mp4}"
+
+palette="${PALETTE:-palettes/c64-pepto.png}"
 audiorate="${AR:-12000}"
+
 width="${WIDTH:-320}"
+height="${HEIGHT:-$(( width * 3 / 4 ))}"
 fps="${FPS:-15}"
+
 lens_k1="${LENS_K1:--0.045}"
 lens_k2="${LENS_K2:-0.015}"
-red_shift="${RED_SHIFT:-2}"
-blue_shift="${BLUE_SHIFT:--2}"
+
+red_shift_x="${RED_SHIFT_X:-2}"
+red_shift_y="${RED_SHIFT_Y:-0}"
+green_shift_x="${GREEN_SHIFT_X:-0}"
+green_shift_y="${GREEN_SHIFT_Y:-0}"
+blue_shift_x="${BLUE_SHIFT_X:--2}"
+blue_shift_y="${BLUE_SHIFT_Y:-0}"
+
 bayer_scale="${BAYER_SCALE:-1}"
 
-fg="$(mktemp)"
+video_codec="${VIDEO_CODEC:-libx264}"
+preset="${PRESET:-veryfast}"
+crf="${CRF:-18}"
+
+if [[ ! -f "$palette" ]]; then
+  echo "palette not found: $palette" >&2
+  exit 1
+fi
+
+fg="$(mktemp "${TMPDIR:-/tmp}/c64ify.XXXXXX.fg")"
 trap 'rm -f "$fg"' EXIT
 
 cat > "$fg" <<EOF
-[0:v]scale=${width}:-1:flags=neighbor,
+[0:v]
+crop=w='if(gte(iw*sar/ih,4/3),floor(ih*4/(3*sar)),iw)':h='if(gte(iw*sar/ih,4/3),ih,floor(iw*3*sar/4))':x='(iw-ow)/2':y='(ih-oh)/2',
+setsar=1,
+scale=${width}:${height}:flags=neighbor,
 format=rgba,
 lenscorrection=cx=0.5:cy=0.5:k1=${lens_k1}:k2=${lens_k2}:i=nearest:fc=black,
-rgbashift=rh=${red_shift}:rv=0:gh=0:gv=0:bh=${blue_shift}:bv=0:edge=smear
+rgbashift=rh=${red_shift_x}:rv=${red_shift_y}:gh=${green_shift_x}:gv=${green_shift_y}:bh=${blue_shift_x}:bv=${blue_shift_y}:edge=smear
 [v];
 
-[v][1:v]paletteuse=dither=bayer:bayer_scale=${bayer_scale},
-fps=${fps}
+[v][1:v]
+paletteuse=dither=bayer:bayer_scale=${bayer_scale},
+fps=${fps},
+format=yuv420p
 [outv]
 EOF
 
-ffmpeg -i "$in" -i palettes/${palette} \
-  -/filter_complex "$fg" \
-  -map "[outv]" -map 0:a? -ar ${audiorate} \
-  -y "$out"
+ffmpeg \
+  -i "$in" \
+  -i "$palette" \
+  -filter_complex_script "$fg" \
+  -map "[outv]" \
+  -map 0:a? \
+  -c:v "$video_codec" \
+  -preset "$preset" \
+  -crf "$crf" \
+  -ar $audiorate \
+  "$out"
