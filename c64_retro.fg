@@ -1,0 +1,9 @@
+[0:v]scale=320:-1:flags=neighbor,
+format=rgba,
+lenscorrection=cx=0.5:cy=0.5:k1=-0.045:k2=0.015:i=nearest:fc=black,
+rgbashift=rh=2:rv=0:gh=0:gv=0:bh=-2:bv=0:edge=smear
+[v];
+
+[v][1:v]paletteuse=dither=bayer:bayer_scale=1,
+fps=15
+[outv]

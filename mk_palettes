@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+ffmpeg -f lavfi -i "color=black:s=16x16:d=1" \
+  -filter_complex_script palettes/c64-pepto.ffgraph \
+  -map "[v]" -frames:v 1 \
+  palettes/c64-pepto.png
+ffmpeg -f lavfi -i "color=black:s=16x16:d=1" \
+  -filter_complex_script palettes/c64-vice.ffgraph \
+  -map "[v]" -frames:v 1 \
+  palettes/c64-vice.png

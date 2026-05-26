@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+in="${1:-input.mp4}"
+out="${2:-output_c64_aberrated.mp4}"
+
+palette="${PALETTE:-c64-vice.png}"
+audiorate="${AR:-12000}"
+width="${WIDTH:-320}"
+fps="${FPS:-15}"
+lens_k1="${LENS_K1:--0.045}"
+lens_k2="${LENS_K2:-0.015}"
+red_shift="${RED_SHIFT:-2}"
+blue_shift="${BLUE_SHIFT:--2}"
+bayer_scale="${BAYER_SCALE:-1}"
+
+fg="$(mktemp)"
+trap 'rm -f "$fg"' EXIT
+
+cat > "$fg" <<EOF
+[0:v]scale=${width}:-1:flags=neighbor,
+format=rgba,
+lenscorrection=cx=0.5:cy=0.5:k1=${lens_k1}:k2=${lens_k2}:i=nearest:fc=black,
+rgbashift=rh=${red_shift}:rv=0:gh=0:gv=0:bh=${blue_shift}:bv=0:edge=smear
+[v];
+
+[v][1:v]paletteuse=dither=bayer:bayer_scale=${bayer_scale},
+fps=${fps}
+[outv]
+EOF
+
+ffmpeg -i "$in" -i palettes/${palette} \
+  -/filter_complex "$fg" \
+  -map "[outv]" -map 0:a? -ar ${audiorate} \
+  -y "$out"
