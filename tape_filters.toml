@@ -1,0 +1,119 @@
+version = 1
+
+# Select a preset by its key, for example:
+#   TAPE_FILTER="basf-lh-extra-c90" ./c64_convert input.mp4
+#
+# Every preset uses the same signal chain:
+# resample -> stereo -> tape noise -> wow -> flutter -> high/low-pass -> 2-band EQ
+
+[tapes.neutral]
+name = "Neutral (inline)"
+noise_level = 0.0
+mix_duration = "first"
+mix_normalize = false
+wow_frequency = 2.0
+wow_depth = 0.0
+flutter_frequency = 14.0
+flutter_depth = 0.0
+highpass_frequency = 1
+lowpass_frequency = 22000
+equalizers = [
+  { frequency = 1000, width = 1.0, gain = 0.0 },
+  { frequency = 8000, width = 1.0, gain = 0.0 },
+]
+
+[tapes.basf-lh-extra-c90]
+name = "BASF LH Extra C90"
+noise_level = 0.009
+mix_duration = "shortest"
+mix_normalize = false
+wow_frequency = 2.3
+wow_depth = 0.022
+flutter_frequency = 16.5
+flutter_depth = 0.006
+highpass_frequency = 50
+lowpass_frequency = 13000
+equalizers = [
+  { frequency = 500, width = 0.8, gain = -1.2 },
+  { frequency = 6000, width = 0.7, gain = -4.0 },
+]
+
+[tapes.maxell-ud-c90]
+name = "Maxell UD C90"
+noise_level = 0.005
+mix_duration = "shortest"
+mix_normalize = false
+wow_frequency = 2.1
+wow_depth = 0.018
+flutter_frequency = 13.5
+flutter_depth = 0.004
+highpass_frequency = 35
+lowpass_frequency = 15000
+equalizers = [
+  { frequency = 150, width = 1.0, gain = 2.5 },
+  { frequency = 7000, width = 0.8, gain = -2.5 },
+]
+
+[tapes.sony-chf60-1978]
+name = "Sony CHF60 Type I Normal (1978)"
+noise_level = 0.008
+mix_duration = "first"
+mix_normalize = false
+wow_frequency = 2.0
+wow_depth = 0.02
+flutter_frequency = 14.0
+flutter_depth = 0.005
+highpass_frequency = 45
+lowpass_frequency = 13500
+equalizers = [
+  { frequency = 250, width = 1.0, gain = 1.5 },
+  { frequency = 8000, width = 0.7, gain = -3.0 },
+]
+
+[tapes.sony-chf90-1978]
+name = "Sony CHF90 (1978)"
+noise_level = 0.008
+mix_duration = "first"
+mix_normalize = false
+wow_frequency = 2.0
+wow_depth = 0.025
+flutter_frequency = 14.0
+flutter_depth = 0.007
+highpass_frequency = 50
+lowpass_frequency = 13500
+equalizers = [
+  { frequency = 250, width = 1.0, gain = 0.5 },
+  { frequency = 8000, width = 0.7, gain = -3.5 },
+]
+
+[tapes.tdk-d90-1995-1997]
+name = "TDK D90 (1995-1997)"
+noise_level = 0.006
+mix_duration = "first"
+mix_normalize = false
+wow_frequency = 1.8
+wow_depth = 0.015
+flutter_frequency = 15.0
+flutter_depth = 0.003
+highpass_frequency = 40
+lowpass_frequency = 14500
+equalizers = [
+  { frequency = 3000, width = 0.5, gain = 1.5 },
+  { frequency = 10000, width = 0.7, gain = -2.0 },
+]
+
+[tapes.mk60]
+name = "mk60"
+noise_level = 0.02
+mix_duration = "first"
+mix_normalize = true
+wow_frequency = 2.2
+wow_depth = 0.08
+flutter_frequency = 16.0
+flutter_depth = 0.02
+highpass_frequency = 75
+lowpass_frequency = 9000
+equalizers = [
+  { frequency = 400, width = 1.0, gain = 4.0 },
+  { frequency = 6000, width = 0.8, gain = -6.0 },
+]

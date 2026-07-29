@@ -25,6 +25,41 @@ and `-100` aligns it with the bottom:
 $ CROP_Y_SHIFT=50 ./c64_convert input.mp4 output_c64_top_biased.mp4
 ```
 
+## Tape audio filters
+
+Set `TAPE_FILTER` to add an analogue cassette-style audio filter:
+
+```
+$ TAPE_FILTER=basf-lh-extra-c90 ./c64_convert input.mp4 output_tape.mp4
+```
+
+The presets included in [`tape_filters.toml`](tape_filters.toml) are:
+
+- `neutral`
+- `basf-lh-extra-c90`
+- `maxell-ud-c90`
+- `sony-chf60-1978`
+- `sony-chf90-1978`
+- `tdk-d90-1995-1997`
+- `mk60`
+
+The `neutral` preset keeps the common tape filter chain inline while setting
+noise, wow, flutter, and EQ gain to neutral values. Without `TAPE_FILTER`,
+audio continues to pass through unchanged apart from the existing output
+sample-rate setting.
+
+Tape presets are loaded with `tomlq`, provided by the
+[`yq`](https://github.com/kislyuk/yq) package. If `tomlq` is unavailable and
+`TAPE_FILTER` is set, `c64_convert` warns and falls back to the unfiltered
+audio path.
+
+To add a preset, copy a table in `tape_filters.toml`, give it a new key, and
+adjust its values. A different config can be selected with `TAPE_CONFIG`:
+
+```
+$ TAPE_FILTER=my-tape TAPE_CONFIG=/path/to/my-tapes.toml ./c64_convert input.mp4
+```
+
 ## Rebuild palettes
 
 ```

@@ -11,6 +11,9 @@ out="${2:-output_c64.mp4}"
 
 palette="${PALETTE:-palettes/c64-pepto.png}"
 audiorate="${AR:-12000}"
+tape_filter="${TAPE_FILTER:-}"
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+tape_config="${TAPE_CONFIG:-${script_dir}/tape_filters.toml}"
 
 width="${WIDTH:-320}"
 height="${HEIGHT:-$(( width * 3 / 4 ))}"
@@ -56,6 +59,78 @@ if [[ ! -f "$palette" ]]; then
   exit 1
 fi
 
+tape_filter_active=false
+if [[ -n "$tape_filter" ]]; then
+  if ! command -v tomlq >/dev/null 2>&1; then
+    echo "warning: TAPE_FILTER='$tape_filter' ignored because tomlq is not installed" >&2
+  elif [[ ! -f "$tape_config" ]]; then
+    echo "tape filter config not found: $tape_config" >&2
+    exit 1
+  else
+    tape_query='
+      def number: type == "number";
+      .tapes[$preset] as $tape
+      | if $tape == null then error("unknown preset") else $tape end
+      | select(
+          (.noise_level | number) and .noise_level >= 0 and
+          (.mix_duration == "first" or .mix_duration == "shortest" or .mix_duration == "longest") and
+          (.mix_normalize | type == "boolean") and
+          (.wow_frequency | number) and .wow_frequency > 0 and
+          (.wow_depth | number) and .wow_depth >= 0 and .wow_depth <= 1 and
+          (.flutter_frequency | number) and .flutter_frequency > 0 and
+          (.flutter_depth | number) and .flutter_depth >= 0 and .flutter_depth <= 1 and
+          (.highpass_frequency | number) and .highpass_frequency > 0 and
+          (.lowpass_frequency | number) and .lowpass_frequency > 0 and
+          (.equalizers | type == "array") and (.equalizers | length == 2) and
+          (all(.equalizers[]; (.frequency | number) and .frequency > 0 and
+                              (.width | number) and .width > 0 and
+                              (.gain | number)))
+        )
+      | [
+          .noise_level,
+          .mix_duration,
+          (if .mix_normalize then 1 else 0 end),
+          .wow_frequency,
+          .wow_depth,
+          .flutter_frequency,
+          .flutter_depth,
+          .highpass_frequency,
+          .lowpass_frequency,
+          .equalizers[0].frequency,
+          .equalizers[0].width,
+          .equalizers[0].gain,
+          .equalizers[1].frequency,
+          .equalizers[1].width,
+          .equalizers[1].gain
+        ]
+      | @tsv
+    '
+
+    if ! tape_values="$(tomlq -er --arg preset "$tape_filter" "$tape_query" "$tape_config" 2>/dev/null)"; then
+      available_tape_filters="$(tomlq -r '.tapes | keys | join(", ")' "$tape_config" 2>/dev/null || true)"
+      echo "invalid or unknown tape filter '$tape_filter' in $tape_config" >&2
+      if [[ -n "$available_tape_filters" ]]; then
+        echo "available tape filters: $available_tape_filters" >&2
+      fi
+      exit 1
+    fi
+
+    if [[ -z "$tape_values" ]]; then
+      echo "invalid tape filter '$tape_filter' in $tape_config" >&2
+      exit 1
+    fi
+
+    IFS=$'\t' read -r \
+      tape_noise tape_mix_duration tape_mix_normalize \
+      tape_wow_frequency tape_wow_depth \
+      tape_flutter_frequency tape_flutter_depth \
+      tape_highpass tape_lowpass \
+      tape_eq1_frequency tape_eq1_width tape_eq1_gain \
+      tape_eq2_frequency tape_eq2_width tape_eq2_gain <<< "$tape_values"
+    tape_filter_active=true
+  fi
+fi
+
 fg="$(mktemp "${TMPDIR:-/tmp}/c64ify.XXXXXX.fg")"
 trap 'rm -f "$fg"' EXIT
 
@@ -76,12 +151,37 @@ format=yuv420p
 [outv]
 EOF
 
+audio_map=( -map '0:a?' )
+if [[ "$tape_filter_active" == true ]]; then
+  cat >> "$fg" <<EOF
+;
+[0:a]
+aresample=44100,
+aformat=sample_fmts=fltp:channel_layouts=stereo
+[music];
+
+aevalsrc=exprs='(random(0)-0.5)*${tape_noise}|(random(1)-0.5)*${tape_noise}':s=44100
+[static];
+
+[music][static]
+amix=inputs=2:duration=${tape_mix_duration}:dropout_transition=0:normalize=${tape_mix_normalize},
+vibrato=f=${tape_wow_frequency}:d=${tape_wow_depth},
+vibrato=f=${tape_flutter_frequency}:d=${tape_flutter_depth},
+highpass=f=${tape_highpass},
+lowpass=f=${tape_lowpass},
+equalizer=f=${tape_eq1_frequency}:width_type=q:width=${tape_eq1_width}:g=${tape_eq1_gain},
+equalizer=f=${tape_eq2_frequency}:width_type=q:width=${tape_eq2_width}:g=${tape_eq2_gain}
+[outa]
+EOF
+  audio_map=( -map '[outa]' )
+fi
+
 ffmpeg \
   -i "$in" \
   -i "$palette" \
   -/filter_complex "$fg" \
   -map "[outv]" \
-  -map 0:a? \
+  "${audio_map[@]}" \
   -c:v "$video_codec" \
   -preset "$preset" \
   -crf "$crf" \
